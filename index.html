@@ -1,0 +1,1545 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Geo-Telnet BBS Teleporter v2.1</title>
+    <style>
+        /* === CORE RESET & FONTS === */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        @import url('https://fonts.googleapis.com/css2?family=VT323&display=swap');
+        
+        body {
+            font-family: 'VT323', 'Courier New', monospace;
+            background: #008080 url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><rect width="20" height="20" fill="%23008080"/><polygon points="10,2 12,8 18,8 13,12 15,18 10,14 5,18 7,12 2,8 8,8" fill="%23ffff00" stroke="%23ff0000" stroke-width="0.5"/></svg>') repeat;
+            min-height: 100vh;
+            overflow: hidden;
+            cursor: default;
+            user-select: none;
+        }
+
+        /* === WIN98 WINDOW CHROME === */
+        .desktop {
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+        }
+
+        .taskbar {
+            height: 40px;
+            background: linear-gradient(to bottom, #c0c0c0 0%, #a0a0a0 100%);
+            border-top: 2px solid #dfdfdf;
+            border-bottom: 1px solid #808080;
+            display: flex;
+            align-items: center;
+            padding: 0 5px;
+            position: fixed;
+            bottom: 0;
+            width: 100%;
+            z-index: 1000;
+        }
+
+        .start-button {
+            background: linear-gradient(to bottom, #c0c0c0 0%, #a0a0a0 100%);
+            border: 2px outset #c0c0c0;
+            padding: 5px 20px;
+            font-family: 'VT323', monospace;
+            font-size: 16px;
+            cursor: pointer;
+            margin-right: 10px;
+        }
+
+        .start-button:active {
+            border: 2px inset #c0c0c0;
+        }
+
+        .taskbar-clock {
+            margin-left: auto;
+            background: linear-gradient(to bottom, #f0f0f0 0%, #d0d0d0 100%);
+            border: 1px inset #c0c0c0;
+            padding: 5px 10px;
+            font-size: 14px;
+            color: #000;
+        }
+
+        /* === MAIN BBS WINDOW === */
+        .bbs-window {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 90vw;
+            height: 80vh;
+            max-width: 1200px;
+            max-height: 800px;
+            background: #c0c0c0;
+            border: 2px outset #c0c0c0;
+            box-shadow: 4px 4px 8px rgba(0,0,0,0.5);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .window-title {
+            background: linear-gradient(90deg, #000080 0%, #000040 100%);
+            color: white;
+            padding: 5px 10px;
+            font-size: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .window-controls {
+            display: flex;
+            gap: 2px;
+        }
+
+        .window-control {
+            width: 20px;
+            height: 18px;
+            background: linear-gradient(to bottom, #c0c0c0 0%, #a0a0a0 100%);
+            border: 1px outset #c0c0c0;
+            font-size: 12px;
+            line-height: 16px;
+            text-align: center;
+            cursor: pointer;
+            color: #000;
+        }
+
+        .window-control:active {
+            border: 1px inset #c0c0c0;
+        }
+
+        /* === STATUS BAR === */
+        .status-bar {
+            height: 30px;
+            background: #000;
+            color: #00ff00;
+            display: flex;
+            align-items: center;
+            padding: 0 10px;
+            font-size: 14px;
+            border-bottom: 2px inset #c0c0c0;
+            overflow: hidden;
+        }
+
+        .status-text {
+            animation: blink 1s infinite;
+        }
+
+        @keyframes blink {
+            0%, 50% { opacity: 1; }
+            51%, 100% { opacity: 0; }
+        }
+
+        .connection-indicator {
+            margin-left: auto;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .led {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #ff0000;
+            animation: pulse 2s infinite;
+        }
+
+        .led.active {
+            background: #00ff00;
+            animation: pulse-green 1s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 0.3; }
+            50% { opacity: 1; }
+        }
+
+        @keyframes pulse-green {
+            0%, 100% { opacity: 0.8; }
+            50% { opacity: 1; }
+        }
+
+        /* === MAIN TERMINAL AREA === */
+        .terminal-container {
+            flex: 1;
+            background: #000;
+            color: #00ff00;
+            font-family: 'VT323', 'Courier New', monospace;
+            font-size: 16px;
+            line-height: 1.2;
+            padding: 10px;
+            overflow: hidden;
+            position: relative;
+            border: 2px inset #c0c0c0;
+        }
+
+        .terminal-content {
+            height: 100%;
+            overflow-y: auto;
+            overflow-x: hidden;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+
+        .room-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            opacity: 0;
+            transition: opacity 0.5s ease-in-out;
+            padding: 10px;
+            overflow-y: auto;
+        }
+
+        .room-container.active {
+            opacity: 1;
+        }
+
+        /* === ASCII ART STYLING === */
+        .ascii-art {
+            color: #00ffff;
+            text-shadow: 0 0 5px #00ffff;
+            white-space: pre;
+            font-size: 12px;
+            line-height: 1;
+            margin: 10px 0;
+        }
+
+        .ascii-title {
+            color: #ffff00;
+            text-shadow: 0 0 10px #ffff00;
+            font-size: 18px;
+            text-align: center;
+            margin: 20px 0;
+        }
+
+        /* === COMMAND INPUT === */
+        .command-line {
+            position: absolute;
+            bottom: 10px;
+            left: 10px;
+            right: 10px;
+            background: #000;
+            border: 1px solid #00ff00;
+            padding: 5px;
+            color: #00ff00;
+            font-family: inherit;
+            font-size: 16px;
+            outline: none;
+        }
+
+        .command-prompt {
+            color: #ffff00;
+        }
+
+        /* === ANSI COLOR CLASSES === */
+        .ansi-black { color: #000000; }
+        .ansi-red { color: #ff0000; }
+        .ansi-green { color: #00ff00; }
+        .ansi-yellow { color: #ffff00; }
+        .ansi-blue { color: #0000ff; }
+        .ansi-magenta { color: #ff00ff; }
+        .ansi-cyan { color: #00ffff; }
+        .ansi-white { color: #ffffff; }
+        .ansi-bright-black { color: #808080; }
+        .ansi-bright-red { color: #ff8080; }
+        .ansi-bright-green { color: #80ff80; }
+        .ansi-bright-yellow { color: #ffff80; }
+        .ansi-bright-blue { color: #8080ff; }
+        .ansi-bright-magenta { color: #ff80ff; }
+        .ansi-bright-cyan { color: #80ffff; }
+        .ansi-bright-white { color: #ffffff; }
+
+        /* === SPECIAL EFFECTS === */
+        .matrix-rain {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        .glitch {
+            animation: glitch 0.3s infinite;
+        }
+
+        @keyframes glitch {
+            0% { transform: translate(0); }
+            20% { transform: translate(-2px, 2px); }
+            40% { transform: translate(-2px, -2px); }
+            60% { transform: translate(2px, 2px); }
+            80% { transform: translate(2px, -2px); }
+            100% { transform: translate(0); }
+        }
+
+        /* === POPUP WINDOWS === */
+        .popup {
+            position: absolute;
+            top: 20%;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 400px;
+            background: #c0c0c0;
+            border: 2px outset #c0c0c0;
+            box-shadow: 4px 4px 8px rgba(0,0,0,0.7);
+            z-index: 2000;
+            display: none;
+        }
+
+        .popup.show {
+            display: block;
+            animation: popup-appear 0.3s ease-out;
+        }
+
+        @keyframes popup-appear {
+            from { opacity: 0; transform: translateX(-50%) scale(0.8); }
+            to { opacity: 1; transform: translateX(-50%) scale(1); }
+        }
+
+        .popup-content {
+            padding: 20px;
+            text-align: center;
+            color: #000;
+            font-size: 14px;
+        }
+
+        .popup-buttons {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        .popup-button {
+            background: linear-gradient(to bottom, #c0c0c0 0%, #a0a0a0 100%);
+            border: 2px outset #c0c0c0;
+            padding: 5px 15px;
+            cursor: pointer;
+            font-family: inherit;
+            font-size: 12px;
+        }
+
+        .popup-button:active {
+            border: 2px inset #c0c0c0;
+        }
+
+        /* === RESPONSIVE DESIGN === */
+        @media (max-width: 768px) {
+            .bbs-window {
+                width: 95vw;
+                height: 85vh;
+            }
+            
+            .terminal-container {
+                font-size: 14px;
+            }
+            
+            .ascii-art {
+                font-size: 10px;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .taskbar {
+                height: 35px;
+            }
+            
+            .start-button {
+                padding: 3px 10px;
+                font-size: 14px;
+            }
+            
+            .window-title {
+                font-size: 14px;
+            }
+            
+            .terminal-container {
+                font-size: 12px;
+            }
+        }
+
+        /* === SCROLLBAR STYLING === */
+        .terminal-content::-webkit-scrollbar {
+            width: 16px;
+        }
+
+        .terminal-content::-webkit-scrollbar-track {
+            background: #c0c0c0;
+            border: 1px inset #c0c0c0;
+        }
+
+        .terminal-content::-webkit-scrollbar-thumb {
+            background: linear-gradient(to bottom, #dfdfdf 0%, #a0a0a0 100%);
+            border: 1px outset #c0c0c0;
+        }
+
+        .terminal-content::-webkit-scrollbar-thumb:active {
+            border: 1px inset #c0c0c0;
+        }
+    </style>
+</head>
+<body>
+    <div class="desktop">
+        <!-- Main BBS Window -->
+        <div class="bbs-window">
+            <div class="window-title">
+                <span>GEO-TELNET BBS TELEPORTER v2.1 - [115,200 bps Connected]</span>
+                <div class="window-controls">
+                    <div class="window-control">_</div>
+                    <div class="window-control">□</div>
+                    <div class="window-control" onclick="showExitDialog()">×</div>
+                </div>
+            </div>
+
+            <div class="status-bar">
+                <span class="status-text">*** LIGHTSPEED LINK ACTIVE ***</span>
+                <div class="connection-indicator">
+                    <span>CARRIER:</span>
+                    <div class="led active"></div>
+                    <span>NODE: BBS.CYBERSPACE.NET</span>
+                </div>
+            </div>
+
+            <div class="terminal-container">
+                <!-- Welcome Room -->
+                <div class="room-container active" id="room-welcome">
+                    <div class="ascii-title">
+ ╔══════════════════════════════════════════════════════════════╗
+ ║               GEO-TELNET BBS TELEPORTER v2.1                ║
+ ╚══════════════════════════════════════════════════════════════╝
+                    </div>
+                    <div class="ascii-art">
+      ██████╗ ███████╗ ██████╗       ████████╗███████╗██╗     
+     ██╔════╝ ██╔════╝██╔═══██╗      ╚══██╔══╝██╔════╝██║     
+     ██║  ███╗█████╗  ██║   ██║ █████╗  ██║   █████╗  ██║     
+     ██║   ██║██╔══╝  ██║   ██║ ╚════╝  ██║   ██╔══╝  ██║     
+     ╚██████╔╝███████╗╚██████╔╝         ██║   ███████╗███████╗
+      ╚═════╝ ╚══════╝ ╚═════╝          ╚═╝   ╚══════╝╚══════╝
+                    </div>
+                    <div class="ansi-cyan">
+Welcome to the Geo-Telnet BBS Teleporter!
+═══════════════════════════════════════════
+
+You are now connected to a virtual bulletin board system
+that exists in the space between GeoCities and cyberspace.
+
+Available Commands:
+─────────────────────
+</div><div class="ansi-yellow">LOOK</div><div class="ansi-cyan"> - Examine your surroundings
+</div><div class="ansi-yellow">GO [direction]</div><div class="ansi-cyan"> - Move to another room
+</div><div class="ansi-yellow">HELP</div><div class="ansi-cyan"> - Display this help text
+</div><div class="ansi-yellow">WHO</div><div class="ansi-cyan"> - List connected users
+</div><div class="ansi-yellow">TIME</div><div class="ansi-cyan"> - Display current system time
+</div><div class="ansi-yellow">ATDT 555-NEO</div><div class="ansi-cyan"> - Special connection...
+</div><div class="ansi-yellow">MATRIX</div><div class="ansi-cyan"> - Enter the data stream
+</div><div class="ansi-yellow">EXIT</div><div class="ansi-cyan"> - Disconnect from BBS
+
+Current Location: </div><div class="ansi-bright-green">TELEPORTER LOBBY</div><div class="ansi-cyan">
+Exits: </div><div class="ansi-bright-yellow">NORTH</div><div class="ansi-cyan"> (Computer Lab), </div><div class="ansi-bright-yellow">EAST</div><div class="ansi-cyan"> (Arcade), </div><div class="ansi-bright-yellow">SOUTH</div><div class="ansi-cyan"> (File Library)
+
+</div><div class="ansi-red">>>> Last login from USER.GEOCITIES.COM at 23:47:12
+>>> 1337 users currently connected to BBSNet
+>>> Message of the Day: "Welcome to the underground web!"</div>
+                </div>
+
+                <!-- Computer Lab Room -->
+                <div class="room-container" id="room-lab">
+                    <div class="ascii-title">
+ ╔══════════════════════════════════════════════════════════════╗
+ ║                    COMPUTER LABORATORY                       ║
+ ╚══════════════════════════════════════════════════════════════╝
+                    </div>
+                    <div class="ascii-art">
+    ┌─────────┐  ┌─────────┐  ┌─────────┐  ┌─────────┐
+    │ [▓▓▓▓▓] │  │ [▓▓▓▓▓] │  │ [▓▓▓▓▓] │  │ [▓▓▓▓▓] │
+    │  ─────  │  │  ─────  │  │  ─────  │  │  ─────  │
+    │ ┌─────┐ │  │ ┌─────┐ │  │ ┌─────┐ │  │ ┌─────┐ │
+    │ │█████│ │  │ │█████│ │  │ │█████│ │  │ │█████│ │
+    │ └─────┘ │  │ └─────┘ │  │ └─────┘ │  │ └─────┘ │
+    └─────────┘  └─────────┘  └─────────┘  └─────────┘
+       MAC         PC         AMIGA        NeXT
+                    </div>
+                    <div class="ansi-cyan">
+You are in the Computer Laboratory. Ancient machines from
+the dawn of the internet age hum with digital life.
+
+The air crackles with electromagnetic energy. CRT monitors
+cast an eerie green glow across rows of vintage computers.
+
+Workstations Available:
+─────────────────────────
+</div><div class="ansi-yellow">USE MAC</div><div class="ansi-cyan"> - Boot into System 7.5.5
+</div><div class="ansi-yellow">USE PC</div><div class="ansi-cyan"> - Start MS-DOS 6.22
+</div><div class="ansi-yellow">USE AMIGA</div><div class="ansi-cyan"> - Load Workbench 3.1
+</div><div class="ansi-yellow">USE NEXT</div><div class="ansi-cyan"> - Initialize NeXTSTEP
+
+Current Location: </div><div class="ansi-bright-green">COMPUTER LABORATORY</div><div class="ansi-cyan">
+Exits: </div><div class="ansi-bright-yellow">SOUTH</div><div class="ansi-cyan"> (Teleporter Lobby)
+
+</div><div class="ansi-red">>>> System Status: All workstations online
+>>> Network traffic: 2.4 MB/s incoming data
+>>> Warning: Retro computing may cause temporal displacement</div>
+                </div>
+
+                <!-- Arcade Room -->
+                <div class="room-container" id="room-arcade">
+                    <div class="ascii-title">
+ ╔══════════════════════════════════════════════════════════════╗
+ ║                     NEON ARCADE ZONE                         ║
+ ╚══════════════════════════════════════════════════════════════╝
+                    </div>
+                    <div class="ascii-art">
+    ╔═══════════╗  ╔═══════════╗  ╔═══════════╗
+    ║  ░░░░░░░  ║  ║  ▓▓▓▓▓▓▓  ║  ║  ████████  ║
+    ║  ░ PAC ░  ║  ║  ▓ INV ▓  ║  ║  █ AST █  ║
+    ║  ░ MAN ░  ║  ║  ▓ ADE ▓  ║  ║  █ ROD █  ║
+    ║  ░░░░░░░  ║  ║  ▓ ERS ▓  ║  ║  ████████  ║
+    ║ ◄ ► ▲ ▼  ║  ║ ◄ ► ▲ ▼  ║  ║ ◄ ► ▲ ▼  ║
+    ║  [○] [○]  ║  ║  [○] [○]  ║  ║  [○] [○]  ║
+    ╚═══════════╝  ╚═══════════╝  ╚═══════════╝
+     HIGH:156,780   HIGH:23,450    HIGH:89,340
+                    </div>
+                    <div class="ansi-cyan">
+You enter the Neon Arcade Zone. The sound of electronic
+bleeps and bloops fills the air. Quarters clink in slots
+and joysticks click with the fury of determined players.
+
+Classic arcade cabinets line the walls, their screens
+glowing with pixelated adventures from another era.
+
+Available Games:
+──────────────────
+</div><div class="ansi-yellow">PLAY PACMAN</div><div class="ansi-cyan"> - Chomp dots and avoid ghosts
+</div><div class="ansi-yellow">PLAY INVADERS</div><div class="ansi-cyan"> - Defend Earth from aliens
+</div><div class="ansi-yellow">PLAY ASTEROIDS</div><div class="ansi-cyan"> - Navigate the asteroid field
+</div><div class="ansi-yellow">SCORES</div><div class="ansi-cyan"> - View high score tables
+
+Current Location: </div><div class="ansi-bright-green">NEON ARCADE ZONE</div><div class="ansi-cyan">
+Exits: </div><div class="ansi-bright-yellow">WEST</div><div class="ansi-cyan"> (Teleporter Lobby)
+
+</div><div class="ansi-red">>>> Arcade Status: All systems operational
+>>> Current players: 47 active sessions
+>>> Today's high score: 255,550 on Galaga by h4x0r_k1d</div>
+                </div>
+
+                <!-- File Library Room -->
+                <div class="room-container" id="room-library">
+                    <div class="ascii-title">
+ ╔══════════════════════════════════════════════════════════════╗
+ ║                    DIGITAL FILE LIBRARY                      ║
+ ╚══════════════════════════════════════════════════════════════╝
+                    </div>
+                    <div class="ascii-art">
+    ╔═══════════════════════════════════════════════════════════╗
+    ║ DIRECTORY LISTING - /FILES/                               ║
+    ╠═══════════════════════════════════════════════════════════╣
+    ║ [DIR] GAMES/           │ [DIR] MUSIC/         │           ║
+    ║ [DIR] UTILITIES/       │ [DIR] GRAPHICS/      │           ║
+    ║ [DIR] DOCUMENTS/       │ [DIR] DEMOS/         │           ║
+    ║                        │                      │           ║
+    ║ [★] FEATURED DOWNLOADS:                       │           ║
+    ║ doom2.zip (2.3MB)     │ winamp2.exe (1.8MB)  │           ║
+    ║ norton95.exe (4.1MB)  │ photoshp.zip (5.2MB) │           ║
+    ║ netscape.exe (3.7MB)  │ quake.zip (6.8MB)    │           ║
+    ╚═══════════════════════════════════════════════════════════╝
+                    </div>
+                    <div class="ansi-cyan">
+Welcome to the Digital File Library. This repository contains
+thousands of files from the golden age of shareware and
+bulletin board systems.
+
+Available Commands:
+─────────────────────
+</div><div class="ansi-yellow">LIST [category]</div><div class="ansi-cyan"> - Browse file categories
+</div><div class="ansi-yellow">DOWNLOAD [filename]</div><div class="ansi-cyan"> - Start file transfer
+</div><div class="ansi-yellow">SEARCH [keyword]</div><div class="ansi-cyan"> - Find specific files
+</div><div class="ansi-yellow">UPLOAD</div><div class="ansi-cyan"> - Upload a file to the library
+
+Categories:
+────────────
+</div><div class="ansi-bright-cyan">GAMES</div><div class="ansi-cyan"> - Shareware games and demos
+</div><div class="ansi-bright-cyan">UTILITIES</div><div class="ansi-cyan"> - System tools and utilities
+</div><div class="ansi-bright-cyan">MUSIC</div><div class="ansi-cyan"> - MOD files and trackers
+</div><div class="ansi-bright-cyan">GRAPHICS</div><div class="ansi-cyan"> - Image viewers and art
+</div><div class="ansi-bright-cyan">DOCUMENTS</div><div class="ansi-cyan"> - Text files and e-zines
+
+Current Location: </div><div class="ansi-bright-green">DIGITAL FILE LIBRARY</div><div class="ansi-cyan">
+Exits: </div><div class="ansi-bright-yellow">NORTH</div><div class="ansi-cyan"> (Teleporter Lobby)
+
+</div><div class="ansi-red">>>> Library Stats: 15,847 files available
+>>> Daily downloads: 2,341 transfers completed
+>>> Upload ratio required: 1:10 (upload 1MB per 10MB downloaded)</div>
+                </div>
+
+                <!-- Hidden Neo Room -->
+                <div class="room-container" id="room-neo">
+                    <div class="ascii-title">
+ ╔══════════════════════════════════════════════════════════════╗
+ ║                    [CLASSIFIED AREA]                         ║
+ ╚══════════════════════════════════════════════════════════════╝
+                    </div>
+                    <div class="ascii-art glitch">
+    ░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░
+    ░ ████   ██ ██████  ████       ██████   ███   ████ ██████ ░
+    ░ ██ ██  ██ ██      ██  ██     ██   ██ ██ ██ ██    ██     ░
+    ░ ██  ██ ██ ██████  ██  ██     ██████  █████  ████ ██████ ░
+    ░ ██   ████ ██      ██  ██     ██   ██ ██ ██     ██ ██    ░
+    ░ ██    ███ ██████  ████       ██████  ██  ██ ████  ██████ ░
+    ░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░
+                    </div>
+                    <div class="ansi-green">
+ACCESS GRANTED: SECURITY CLEARANCE LEVEL 7
+
+You have discovered the hidden Neo Base, a secret area
+accessible only to those who know the ancient protocols.
+
+This is where the real magic happens - the intersection
+between GeoCities nostalgia and cyberspace reality.
+
+Special Systems Available:
+────────────────────────────
+</div><div class="ansi-bright-green">MATRIX</div><div class="ansi-green"> - Enter the data visualization
+</div><div class="ansi-bright-green">HACK</div><div class="ansi-green"> - Access restricted systems  
+</div><div class="ansi-bright-green">TRACE</div><div class="ansi-green"> - Run network diagnostics
+</div><div class="ansi-bright-green">ENCRYPT</div><div class="ansi-green"> - Secure communications mode
+
+</div><div class="ansi-bright-yellow">WARNING: Unauthorized access to this area may result
+in immediate disconnection and system trace. Proceed
+with caution, fellow traveler of the digital realm.</div><div class="ansi-green">
+
+Current Location: </div><div class="ansi-bright-red">NEO BASE [CLASSIFIED]</div><div class="ansi-green">
+Exits: </div><div class="ansi-bright-yellow">DISCONNECT</div><div class="ansi-green"> (Return to lobby)
+
+</div><div class="ansi-bright-red">>>> SYSTEM ALERT: Intrusion detection active
+>>> Connection logged to: /var/log/neo_access.log
+>>> Your IP has been added to the watchers list</div>
+                </div>
+
+                <!-- Matrix Room -->
+                <div class="room-container" id="room-matrix">
+                    <canvas class="matrix-rain" id="matrixCanvas"></canvas>
+                    <div class="ascii-title">
+ ╔══════════════════════════════════════════════════════════════╗
+ ║                    THE MATRIX DATA STREAM                    ║
+ ╚══════════════════════════════════════════════════════════════╝
+                    </div>
+                    <div class="ansi-green">
+You have entered the Matrix data stream. Reality dissolves
+around you as streams of green code cascade down the screen.
+
+You can see the underlying structure of the digital world:
+packets of information flowing like rain, carrying the
+dreams and data of millions of connected souls.
+
+</div><div class="ansi-bright-green">01001000 01100101 01101100 01101100 01101111
+01010111 01101111 01110010 01101100 01100100
+01001000 01100001 01100011 01101011 01100101
+01110010 01110011 01000001 01110010 01100101
+01010111 01100001 01110100 01100011 01101000</div><div class="ansi-green">
+
+The data whispers secrets:
+- User locations across the global network
+- Hidden file transfers in progress  
+- Secret communications between unknown entities
+- The location of the legendary File Archive Zero
+
+Commands available in the Matrix:
+────────────────────────────────
+</div><div class="ansi-cyan">DECODE</div><div class="ansi-green"> - Translate binary messages
+</div><div class="ansi-cyan">TRACE</div><div class="ansi-green"> - Follow data packet routes
+</div><div class="ansi-cyan">DOWNLOAD</div><div class="ansi-green"> - Extract information
+</div><div class="ansi-cyan">JACK OUT</div><div class="ansi-green"> - Return to physical world
+
+Current Location: </div><div class="ansi-bright-cyan">MATRIX DATA STREAM</div><div class="ansi-green">
+Exits: </div><div class="ansi-bright-red">JACK OUT</div><div class="ansi-green"> (Emergency disconnect)
+
+</div><div class="ansi-red">>>> ANOMALY DETECTED: Unknown entity tracking your presence
+>>> Data integrity: 97.3% and fluctuating
+>>> Time remaining in stream: ∞ minutes</div>
+                </div>
+
+                <input type="text" class="command-line" id="commandInput" placeholder="Type commands here... (Try: LOOK, HELP, GO NORTH)" autocomplete="off">
+            </div>
+        </div>
+
+        <!-- Taskbar -->
+        <div class="taskbar">
+            <div class="start-button" onclick="showStartMenu()">Start</div>
+            <div class="taskbar-clock" id="clock"></div>
+        </div>
+
+        <!-- Popup Windows -->
+        <div class="popup" id="exitDialog">
+            <div class="window-title">
+                <span>Exit BBS Teleporter</span>
+            </div>
+            <div class="popup-content">
+                Are you sure you want to disconnect from the BBS?<br>
+                All unsaved progress will be lost.
+                <div class="popup-buttons">
+                    <div class="popup-button" onclick="hidePopup('exitDialog')">Cancel</div>
+                    <div class="popup-button" onclick="disconnectBBS()">Disconnect</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="popup" id="modemDialog">
+            <div class="window-title">
+                <span>Modem Connection</span>
+            </div>
+            <div class="popup-content">
+                <div style="font-family: monospace; text-align: left;">
+ATDT 555-NEO<br>
+<br>
+Dialing...<br>
+<br>
+CONNECT 115200<br>
+*** CARRIER DETECTED ***<br>
+*** HANDSHAKE SUCCESSFUL ***<br>
+<br>
+Welcome to NEO-BBS v3.7<br>
+Access granted to hidden area...
+                </div>
+                <div class="popup-buttons">
+                    <div class="popup-button" onclick="connectToNeo()">Continue</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="popup" id="startMenu" style="bottom: 40px; left: 5px; top: auto; transform: none; width: 200px;">
+            <div class="popup-content" style="text-align: left; padding: 10px;">
+                <div style="background: #000080; color: white; margin: -10px -10px 10px -10px; padding: 5px 10px; font-weight: bold;">
+                    Windows 95
+                </div>
+                <div class="popup-button" style="width: 100%; margin: 2px 0; text-align: left;" onclick="showAbout()">About BBS Teleporter</div>
+                <div class="popup-button" style="width: 100%; margin: 2px 0; text-align: left;" onclick="hidePopup('startMenu')">Programs</div>
+                <div class="popup-button" style="width: 100%; margin: 2px 0; text-align: left;" onclick="hidePopup('startMenu')">Documents</div>
+                <div class="popup-button" style="width: 100%; margin: 2px 0; text-align: left;" onclick="hidePopup('startMenu')">Settings</div>
+                <hr style="margin: 5px 0; border: 1px inset #c0c0c0;">
+                <div class="popup-button" style="width: 100%; margin: 2px 0; text-align: left;" onclick="showExitDialog()">Shut Down...</div>
+            </div>
+        </div>
+
+        <div class="popup" id="aboutDialog">
+            <div class="window-title">
+                <span>About BBS Teleporter</span>
+            </div>
+            <div class="popup-content">
+                <strong>GEO-TELNET BBS TELEPORTER v2.1</strong><br><br>
+                A nostalgic journey through cyberspace<br>
+                Built for explorers of the digital frontier<br><br>
+                <small>© 2024 Neo-GeoCities Interactive<br>
+                All rights reserved to the underground web</small>
+                <div class="popup-buttons">
+                    <div class="popup-button" onclick="hidePopup('aboutDialog')">OK</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // === CORE SYSTEM VARIABLES ===
+        let currentRoom = 'welcome';
+        let matrixRunning = false;
+        let hasPlayedModem = false;
+        let userStats = {
+            commandsEntered: 0,
+            roomsVisited: new Set(['welcome']),
+            secretsFound: 0,
+            onlineTime: Date.now()
+        };
+
+        // === ROOM MAPPING ===
+        const rooms = {
+            welcome: {
+                name: 'TELEPORTER LOBBY',
+                exits: { north: 'lab', east: 'arcade', south: 'library' },
+                description: 'The central hub of the BBS teleporter system.'
+            },
+            lab: {
+                name: 'COMPUTER LABORATORY', 
+                exits: { south: 'welcome' },
+                description: 'Vintage computers from computing history.'
+            },
+            arcade: {
+                name: 'NEON ARCADE ZONE',
+                exits: { west: 'welcome' },
+                description: 'Classic arcade games and high score challenges.'
+            },
+            library: {
+                name: 'DIGITAL FILE LIBRARY',
+                exits: { north: 'welcome' },
+                description: 'Vast archives of digital files and software.'
+            },
+            neo: {
+                name: 'NEO BASE [CLASSIFIED]',
+                exits: { disconnect: 'welcome' },
+                description: 'Hidden area accessible via secret protocols.'
+            },
+            matrix: {
+                name: 'MATRIX DATA STREAM',
+                exits: { 'jack out': 'welcome' },
+                description: 'The raw data stream of the digital world.'
+            }
+        };
+
+        // === INITIALIZATION ===
+        document.addEventListener('DOMContentLoaded', function() {
+            initializeBBS();
+            updateClock();
+            setInterval(updateClock, 1000);
+            
+            // Play connection sound after a brief delay
+            setTimeout(() => {
+                if (!hasPlayedModem) {
+                    playModemSound();
+                    hasPlayedModem = true;
+                }
+            }, 2000);
+        });
+
+        function initializeBBS() {
+            const commandInput = document.getElementById('commandInput');
+            commandInput.addEventListener('keypress', handleCommand);
+            commandInput.focus();
+            
+            // Add click handlers to close popups when clicking outside
+            document.addEventListener('click', function(e) {
+                if (!e.target.closest('.popup') && !e.target.closest('.start-button')) {
+                    hideAllPopups();
+                }
+            });
+        }
+
+        // === COMMAND PROCESSING ===
+        function handleCommand(event) {
+            if (event.key === 'Enter') {
+                const input = event.target.value.trim().toUpperCase();
+                event.target.value = '';
+                
+                if (input === '') return;
+                
+                userStats.commandsEntered++;
+                processCommand(input);
+            }
+        }
+
+        function processCommand(command) {
+            const parts = command.split(' ');
+            const verb = parts[0];
+            const args = parts.slice(1);
+
+            console.log(`Processing command: ${command}`);
+
+            switch (verb) {
+                case 'LOOK':
+                case 'L':
+                    displayRoomDescription();
+                    break;
+                
+                case 'GO':
+                case 'MOVE':
+                case 'NORTH':
+                case 'SOUTH':
+                case 'EAST':
+                case 'WEST':
+                    handleMovement(verb === 'GO' || verb === 'MOVE' ? args[0] : verb);
+                    break;
+                
+                case 'HELP':
+                    displayHelp();
+                    break;
+                
+                case 'WHO':
+                    displayUserList();
+                    break;
+                
+                case 'TIME':
+                    displaySystemTime();
+                    break;
+                
+                case 'ATDT':
+                    if (args.join(' ') === '555-NEO') {
+                        triggerNeoConnection();
+                    } else {
+                        outputToTerminal('NO CARRIER - Invalid phone number', 'ansi-red');
+                    }
+                    break;
+                
+                case 'MATRIX':
+                    if (currentRoom === 'neo' || currentRoom === 'welcome') {
+                        switchRoom('matrix');
+                        startMatrixEffect();
+                    } else {
+                        outputToTerminal('Access denied. Matrix interface not available from this location.', 'ansi-red');
+                    }
+                    break;
+                
+                case 'EXIT':
+                case 'QUIT':
+                case 'DISCONNECT':
+                    if (currentRoom === 'neo') {
+                        switchRoom('welcome');
+                    } else if (currentRoom === 'matrix') {
+                        stopMatrixEffect();
+                        switchRoom('welcome');
+                    } else {
+                        showExitDialog();
+                    }
+                    break;
+                
+                case 'USE':
+                    if (currentRoom === 'lab') {
+                        handleComputerUse(args[0]);
+                    } else {
+                        outputToTerminal('No interactive systems available in this location.', 'ansi-yellow');
+                    }
+                    break;
+                
+                case 'PLAY':
+                    if (currentRoom === 'arcade') {
+                        handleArcadeGame(args[0]);
+                    } else {
+                        outputToTerminal('No games available in this location.', 'ansi-yellow');
+                    }
+                    break;
+                
+                case 'LIST':
+                case 'DOWNLOAD':
+                case 'UPLOAD':
+                case 'SEARCH':
+                    if (currentRoom === 'library') {
+                        handleFileCommand(verb, args);
+                    } else {
+                        outputToTerminal('File operations only available in the Digital File Library.', 'ansi-yellow');
+                    }
+                    break;
+                
+                case 'HACK':
+                case 'TRACE':
+                case 'ENCRYPT':
+                    if (currentRoom === 'neo') {
+                        handleNeoCommand(verb, args);
+                    } else {
+                        outputToTerminal('Security systems not accessible from this location.', 'ansi-red');
+                    }
+                    break;
+                
+                case 'DECODE':
+                case 'JACK':
+                    if (currentRoom === 'matrix') {
+                        handleMatrixCommand(verb, args);
+                    } else {
+                        outputToTerminal('Matrix interface commands not available here.', 'ansi-red');
+                    }
+                    break;
+                
+                case 'STATS':
+                    displayUserStats();
+                    break;
+                
+                default:
+                    outputToTerminal(`Unknown command: ${command}`, 'ansi-red');
+                    outputToTerminal('Type HELP for a list of available commands.', 'ansi-cyan');
+                    break;
+            }
+        }
+
+        // === ROOM MANAGEMENT ===
+        function switchRoom(newRoom) {
+            if (!rooms[newRoom]) {
+                outputToTerminal('Invalid room destination.', 'ansi-red');
+                return;
+            }
+
+            // Hide current room
+            const currentRoomElement = document.getElementById(`room-${currentRoom}`);
+            if (currentRoomElement) {
+                currentRoomElement.classList.remove('active');
+            }
+
+            // Show new room
+            const newRoomElement = document.getElementById(`room-${newRoom}`);
+            if (newRoomElement) {
+                newRoomElement.classList.add('active');
+            }
+
+            currentRoom = newRoom;
+            userStats.roomsVisited.add(newRoom);
+            
+            console.log(`Switched to room: ${newRoom}`);
+        }
+
+        function handleMovement(direction) {
+            if (!direction) {
+                outputToTerminal('Go where? Specify a direction.', 'ansi-yellow');
+                return;
+            }
+
+            direction = direction.toLowerCase();
+            const exits = rooms[currentRoom].exits;
+            
+            if (exits[direction]) {
+                outputToTerminal(`Moving ${direction}...`, 'ansi-cyan');
+                switchRoom(exits[direction]);
+            } else {
+                outputToTerminal(`You cannot go ${direction} from here.`, 'ansi-red');
+                outputToTerminal(`Available exits: ${Object.keys(exits).join(', ')}`, 'ansi-yellow');
+            }
+        }
+
+        // === COMMAND HANDLERS ===
+        function displayRoomDescription() {
+            const room = rooms[currentRoom];
+            outputToTerminal(`\nCurrent Location: ${room.name}`, 'ansi-bright-green');
+            outputToTerminal(room.description, 'ansi-cyan');
+            outputToTerminal(`Available exits: ${Object.keys(room.exits).join(', ')}`, 'ansi-yellow');
+        }
+
+        function displayHelp() {
+            outputToTerminal('\n=== BBS TELEPORTER HELP SYSTEM ===', 'ansi-bright-yellow');
+            outputToTerminal('Movement Commands:', 'ansi-cyan');
+            outputToTerminal('  GO [direction] - Move to another room', 'ansi-white');
+            outputToTerminal('  NORTH/SOUTH/EAST/WEST - Quick movement', 'ansi-white');
+            outputToTerminal('\nGeneral Commands:', 'ansi-cyan');
+            outputToTerminal('  LOOK - Examine current location', 'ansi-white');
+            outputToTerminal('  WHO - List connected users', 'ansi-white');
+            outputToTerminal('  TIME - Display system time', 'ansi-white');
+            outputToTerminal('  STATS - Show your user statistics', 'ansi-white');
+            outputToTerminal('  EXIT - Disconnect from BBS', 'ansi-white');
+            outputToTerminal('\nSpecial Commands:', 'ansi-cyan');
+            outputToTerminal('  MATRIX - Enter data stream (from lobby or neo base)', 'ansi-white');
+            outputToTerminal('  ATDT 555-NEO - Secret connection protocol', 'ansi-white');
+            outputToTerminal('\nLocation-Specific Commands:', 'ansi-cyan');
+            outputToTerminal('  Computer Lab: USE [MAC/PC/AMIGA/NEXT]', 'ansi-white');
+            outputToTerminal('  Arcade: PLAY [PACMAN/INVADERS/ASTEROIDS]', 'ansi-white');
+            outputToTerminal('  Library: LIST/DOWNLOAD/UPLOAD/SEARCH', 'ansi-white');
+            outputToTerminal('  Neo Base: HACK/TRACE/ENCRYPT', 'ansi-white');
+            outputToTerminal('  Matrix: DECODE/TRACE/DOWNLOAD/JACK OUT', 'ansi-white');
+        }
+
+        function displayUserList() {
+            outputToTerminal('\n=== CONNECTED USERS ===', 'ansi-bright-cyan');
+            outputToTerminal('h4x0r_k1d        - Arcade Zone (playing Galaga)', 'ansi-green');
+            outputToTerminal('retro_guru       - File Library (uploading files)', 'ansi-green');
+            outputToTerminal('neo_wanderer     - [LOCATION CLASSIFIED]', 'ansi-red');
+            outputToTerminal('ascii_artist     - Computer Lab (creating art)', 'ansi-green');
+            outputToTerminal('data_miner       - Matrix Stream (extracting data)', 'ansi-cyan');
+            outputToTerminal('phantom_user     - Unknown location', 'ansi-yellow');
+            outputToTerminal(`you              - ${rooms[currentRoom].name}`, 'ansi-bright-green');
+            outputToTerminal('\nTotal users connected: 1,337', 'ansi-white');
+        }
+
+        function displaySystemTime() {
+            const now = new Date();
+            const systemTime = now.toLocaleString('en-US', {
+                weekday: 'long',
+                year: 'numeric', 
+                month: 'long',
+                day: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit',
+                timeZoneName: 'short'
+            });
+            
+            const uptime = Math.floor((Date.now() - userStats.onlineTime) / 1000);
+            const hours = Math.floor(uptime / 3600);
+            const minutes = Math.floor((uptime % 3600) / 60);
+            const seconds = uptime % 60;
+            
+            outputToTerminal('\n=== SYSTEM TIME ===', 'ansi-bright-yellow');
+            outputToTerminal(`Current time: ${systemTime}`, 'ansi-cyan');
+            outputToTerminal(`System uptime: 127 days, 14:32:19`, 'ansi-cyan');
+            outputToTerminal(`Your session: ${hours}h ${minutes}m ${seconds}s`, 'ansi-green');
+            outputToTerminal(`Node time sync: BBS.CYBERSPACE.NET`, 'ansi-white');
+        }
+
+        function displayUserStats() {
+            outputToTerminal('\n=== YOUR USER STATISTICS ===', 'ansi-bright-yellow');
+            outputToTerminal(`Commands entered: ${userStats.commandsEntered}`, 'ansi-cyan');
+            outputToTerminal(`Rooms visited: ${userStats.roomsVisited.size}/6`, 'ansi-cyan');
+            outputToTerminal(`Secrets found: ${userStats.secretsFound}/5`, 'ansi-yellow');
+            outputToTerminal(`Rooms explored: ${Array.from(userStats.roomsVisited).join(', ')}`, 'ansi-green');
+            
+            const sessionTime = Math.floor((Date.now() - userStats.onlineTime) / 1000);
+            const minutes = Math.floor(sessionTime / 60);
+            const seconds = sessionTime % 60;
+            outputToTerminal(`Session time: ${minutes}m ${seconds}s`, 'ansi-white');
+        }
+
+        // === SPECIAL COMMAND HANDLERS ===
+        function handleComputerUse(computer) {
+            if (!computer) {
+                outputToTerminal('Use which computer? Available: MAC, PC, AMIGA, NEXT', 'ansi-yellow');
+                return;
+            }
+
+            switch (computer.toUpperCase()) {
+                case 'MAC':
+                    outputToTerminal('\n*** BOOTING MACINTOSH SYSTEM 7.5.5 ***', 'ansi-bright-white');
+                    outputToTerminal('Welcome to Macintosh!', 'ansi-black');
+                    outputToTerminal('Loading Finder...', 'ansi-black');
+                    outputToTerminal('HyperCard stack loaded: "BBS Explorer"', 'ansi-black');
+                    outputToTerminal('Secret file found: MAC_SECRETS.TXT', 'ansi-red');
+                    userStats.secretsFound++;
+                    break;
+                
+                case 'PC':
+                    outputToTerminal('\n*** MS-DOS 6.22 BOOT SEQUENCE ***', 'ansi-bright-white');
+                    outputToTerminal('C:\\> dir', 'ansi-yellow');
+                    outputToTerminal('AUTOEXEC.BAT  CONFIG.SYS  COMMAND.COM', 'ansi-white');
+                    outputToTerminal('BBS.EXE       HIDDEN.ZIP  GAMES\\', 'ansi-white');
+                    outputToTerminal('C:\\> type HIDDEN.ZIP', 'ansi-yellow');
+                    outputToTerminal('Archive contains classified BBS node list!', 'ansi-red');
+                    break;
+                
+                case 'AMIGA':
+                    outputToTerminal('\n*** AMIGA WORKBENCH 3.1 ***', 'ansi-bright-white');
+                    outputToTerminal('Kickstart ROM v40.68', 'ansi-blue');
+                    outputToTerminal('Loading Workbench...', 'ansi-blue');
+                    outputToTerminal('Deluxe Paint IV launching...', 'ansi-blue');
+                    outputToTerminal('ASCII art collection discovered!', 'ansi-cyan');
+                    outputToTerminal('MOD player active: "cyber_dreams.mod"', 'ansi-cyan');
+                    break;
+                
+                case 'NEXT':
+                    outputToTerminal('\n*** NeXTSTEP 3.3 INITIALIZATION ***', 'ansi-bright-white');
+                    outputToTerminal('Mach kernel loaded...', 'ansi-magenta');
+                    outputToTerminal('Display PostScript active...', 'ansi-magenta');
+                    outputToTerminal('WorldWideWeb browser found!', 'ansi-magenta');
+                    outputToTerminal('Hidden protocol: telnet://secret.bbs.net', 'ansi-red');
+                    userStats.secretsFound++;
+                    break;
+                
+                default:
+                    outputToTerminal(`Unknown computer: ${computer}`, 'ansi-red');
+                    break;
+            }
+        }
+
+        function handleArcadeGame(game) {
+            if (!game) {
+                outputToTerminal('Play which game? Available: PACMAN, INVADERS, ASTEROIDS', 'ansi-yellow');
+                return;
+            }
+
+            switch (game.toUpperCase()) {
+                case 'PACMAN':
+                    outputToTerminal('\n*** PAC-MAN STARTING ***', 'ansi-bright-yellow');
+                    outputToTerminal('Insert coin... *CLINK*', 'ansi-white');
+                    outputToTerminal('Game starting in 3... 2... 1...', 'ansi-yellow');
+                    outputToTerminal('WAKKA WAKKA WAKKA!', 'ansi-yellow');
+                    outputToTerminal('Score: 2,450 points', 'ansi-cyan');
+                    outputToTerminal('Game Over! Try again?', 'ansi-red');
+                    break;
+                
+                case 'INVADERS':
+                    outputToTerminal('\n*** SPACE INVADERS LAUNCHING ***', 'ansi-bright-green');
+                    outputToTerminal('Prepare for invasion!', 'ansi-green');
+                    outputToTerminal('PEW PEW PEW!', 'ansi-bright-white');
+                    outputToTerminal('Alien destroyed! +10 points', 'ansi-green');
+                    outputToTerminal('UFO bonus: +300 points!', 'ansi-bright-cyan');
+                    outputToTerminal('Final score: 1,840', 'ansi-cyan');
+                    break;
+                
+                case 'ASTEROIDS':
+                    outputToTerminal('\n*** ASTEROIDS ACTIVE ***', 'ansi-bright-white');
+                    outputToTerminal('Ship ready for asteroid field...', 'ansi-white');
+                    outputToTerminal('THRUST! *rumble*', 'ansi-yellow');
+                    outputToTerminal('Asteroid destroyed!', 'ansi-bright-white');
+                    outputToTerminal('UFO approaching... DANGER!', 'ansi-red');
+                    outputToTerminal('Ship destroyed! Score: 3,750', 'ansi-cyan');
+                    break;
+                
+                default:
+                    outputToTerminal(`Unknown game: ${game}`, 'ansi-red');
+                    break;
+            }
+        }
+
+        function handleFileCommand(verb, args) {
+            switch (verb) {
+                case 'LIST':
+                    const category = args[0] ? args[0].toUpperCase() : 'ALL';
+                    outputToTerminal(`\n=== FILE LISTING: ${category} ===`, 'ansi-bright-cyan');
+                    if (category === 'GAMES' || category === 'ALL') {
+                        outputToTerminal('doom2.zip (2.3MB) - The ultimate demon shooter', 'ansi-white');
+                        outputToTerminal('quake.zip (6.8MB) - Revolutionary 3D action', 'ansi-white');
+                        outputToTerminal('wolf3d.zip (1.4MB) - Classic FPS adventure', 'ansi-white');
+                    }
+                    if (category === 'UTILITIES' || category === 'ALL') {
+                        outputToTerminal('norton95.exe (4.1MB) - System utilities suite', 'ansi-white');
+                        outputToTerminal('winzip95.exe (1.2MB) - File compression tool', 'ansi-white');
+                    }
+                    if (category === 'MUSIC' || category === 'ALL') {
+                        outputToTerminal('winamp2.exe (1.8MB) - MP3 player software', 'ansi-white');
+                        outputToTerminal('modtracker.zip (800KB) - Music composition', 'ansi-white');
+                    }
+                    break;
+                
+                case 'DOWNLOAD':
+                    const filename = args.join(' ');
+                    if (filename) {
+                        outputToTerminal(`\nInitiating download: ${filename}`, 'ansi-cyan');
+                        outputToTerminal('Establishing ZMODEM connection...', 'ansi-yellow');
+                        outputToTerminal('████████████████████████ 100%', 'ansi-green');
+                        outputToTerminal('Download complete! File saved to local disk.', 'ansi-bright-green');
+                    } else {
+                        outputToTerminal('Download what file? Specify filename.', 'ansi-yellow');
+                    }
+                    break;
+                
+                case 'UPLOAD':
+                    outputToTerminal('\nUpload initiated...', 'ansi-cyan');
+                    outputToTerminal('Please send file using ZMODEM protocol.', 'ansi-yellow');
+                    outputToTerminal('Waiting for file transfer...', 'ansi-yellow');
+                    outputToTerminal('Upload cancelled by user.', 'ansi-red');
+                    break;
+                
+                case 'SEARCH':
+                    const keyword = args.join(' ');
+                    if (keyword) {
+                        outputToTerminal(`\nSearching for: "${keyword}"...`, 'ansi-cyan');
+                        outputToTerminal('3 files found matching criteria:', 'ansi-green');
+                        outputToTerminal('secret_codes.txt (12KB) - Hidden in DOCUMENTS/', 'ansi-yellow');
+                        outputToTerminal('hacker_tools.zip (2.1MB) - Found in UTILITIES/', 'ansi-red');
+                        outputToTerminal('underground.mod (450KB) - Located in MUSIC/', 'ansi-cyan');
+                        userStats.secretsFound++;
+                    } else {
+                        outputToTerminal('Search for what? Enter search terms.', 'ansi-yellow');
+                    }
+                    break;
+            }
+        }
+
+        function handleNeoCommand(verb, args) {
+            switch (verb) {
+                case 'HACK':
+                    outputToTerminal('\n*** INITIATING HACK SEQUENCE ***', 'ansi-bright-red');
+                    outputToTerminal('Scanning network for vulnerabilities...', 'ansi-red');
+                    outputToTerminal('Found open port 31337 on target system...', 'ansi-yellow');
+                    outputToTerminal('Attempting buffer overflow...', 'ansi-red');
+                    outputToTerminal('ACCESS GRANTED! Root shell obtained.', 'ansi-bright-green');
+                    outputToTerminal('Warning: Intrusion detected! Covering tracks...', 'ansi-bright-red');
+                    userStats.secretsFound++;
+                    break;
+                
+                case 'TRACE':
+                    outputToTerminal('\n*** NETWORK TRACE INITIATED ***', 'ansi-bright-cyan');
+                    outputToTerminal('Tracing route to target...', 'ansi-cyan');
+                    outputToTerminal('Hop 1: 192.168.1.1 (1ms)', 'ansi-white');
+                    outputToTerminal('Hop 2: 10.0.0.1 (15ms)', 'ansi-white');
+                    outputToTerminal('Hop 3: *.*.*.* (BLOCKED)', 'ansi-red');
+                    outputToTerminal('Hop 4: NEO.BBS.NET (???ms)', 'ansi-green');
+                    outputToTerminal('Trace complete. Hidden node discovered!', 'ansi-bright-green');
+                    break;
+                
+                case 'ENCRYPT':
+                    outputToTerminal('\n*** ENCRYPTION MODULE ACTIVE ***', 'ansi-bright-yellow');
+                    outputToTerminal('Generating 2048-bit RSA keys...', 'ansi-yellow');
+                    outputToTerminal('Establishing secure channel...', 'ansi-yellow');
+                    outputToTerminal('Encryption active: AES-256-CBC', 'ansi-green');
+                    outputToTerminal('All communications now secured.', 'ansi-bright-green');
+                    outputToTerminal('Secret message unlocked: "The answer is 42"', 'ansi-cyan');
+                    break;
+            }
+        }
+
+        function handleMatrixCommand(verb, args) {
+            switch (verb) {
+                case 'DECODE':
+                    outputToTerminal('\n*** DECODING BINARY STREAM ***', 'ansi-bright-green');
+                    outputToTerminal('Converting binary to ASCII...', 'ansi-green');
+                    outputToTerminal('Message decoded: "Hello World"', 'ansi-cyan');
+                    outputToTerminal('Secondary message: "Hackers Are Watching"', 'ansi-yellow');
+                    outputToTerminal('Hidden coordinates found: 37.7749° N, 122.4194° W', 'ansi-red');
+                    userStats.secretsFound++;
+                    break;
+                
+                case 'TRACE':
+                    outputToTerminal('\n*** TRACING DATA PACKET ROUTE ***', 'ansi-bright-green');
+                    outputToTerminal('Following packet stream...', 'ansi-green');
+                    outputToTerminal('Source: UNKNOWN_ENTITY.NET', 'ansi-red');
+                    outputToTerminal('Destination: CLASSIFIED.GOV', 'ansi-red');
+                    outputToTerminal('Packet contains encrypted payload!', 'ansi-yellow');
+                    outputToTerminal('WARNING: Counter-trace detected!', 'ansi-bright-red');
+                    break;
+                
+                case 'DOWNLOAD':
+                    outputToTerminal('\n*** EXTRACTING MATRIX DATA ***', 'ansi-bright-green');
+                    outputToTerminal('Capturing data stream...', 'ansi-green');
+                    outputToTerminal('File extracted: archive_zero.zip', 'ansi-cyan');
+                    outputToTerminal('Contains: The complete history of BBS networks', 'ansi-yellow');
+                    outputToTerminal('Data integrity: 100% verified', 'ansi-bright-green');
+                    break;
+                
+                case 'JACK':
+                    if (args[0] && args[0].toUpperCase() === 'OUT') {
+                        outputToTerminal('\n*** EMERGENCY JACK OUT ***', 'ansi-bright-red');
+                        outputToTerminal('Severing neural link...', 'ansi-red');
+                        outputToTerminal('Reality restoration in progress...', 'ansi-yellow');
+                        outputToTerminal('Jack out complete. Welcome back.', 'ansi-green');
+                        stopMatrixEffect();
+                        switchRoom('welcome');
+                    } else {
+                        outputToTerminal('Jack what? Try "JACK OUT" to exit the Matrix.', 'ansi-yellow');
+                    }
+                    break;
+            }
+        }
+
+        // === SPECIAL EFFECTS ===
+        function triggerNeoConnection() {
+            outputToTerminal('\nATDT 555-NEO', 'ansi-yellow');
+            outputToTerminal('Dialing...', 'ansi-cyan');
+            
+            setTimeout(() => {
+                showPopup('modemDialog');
+                playModemSound();
+            }, 1000);
+        }
+
+        function connectToNeo() {
+            hidePopup('modemDialog');
+            outputToTerminal('\n*** SECURE CONNECTION ESTABLISHED ***', 'ansi-bright-green');
+            outputToTerminal('Welcome to the hidden sector...', 'ansi-green');
+            switchRoom('neo');
+            userStats.secretsFound++;
+        }
+
+        function startMatrixEffect() {
+            if (matrixRunning) return;
+            
+            matrixRunning = true;
+            const canvas = document.getElementById('matrixCanvas');
+            const ctx = canvas.getContext('2d');
+            
+            // Set canvas size
+            function resizeCanvas() {
+                canvas.width = canvas.offsetWidth;
+                canvas.height = canvas.offsetHeight;
+            }
+            resizeCanvas();
+            window.addEventListener('resize', resizeCanvas);
+            
+            // Matrix rain effect
+            const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789@#$%^&*()';
+            const charArray = chars.split('');
+            const drops = [];
+            const fontSize = 14;
+            const columns = Math.floor(canvas.width / fontSize);
+            
+            // Initialize drops
+            for (let i = 0; i < columns; i++) {
+                drops[i] = Math.random() * canvas.height;
+            }
+            
+            function drawMatrix() {
+                if (!matrixRunning) return;
+                
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.05)';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                
+                ctx.fillStyle = '#00ff00';
+                ctx.font = `${fontSize}px monospace`;
+                
+                for (let i = 0; i < drops.length; i++) {
+                    const char = charArray[Math.floor(Math.random() * charArray.length)];
+                    ctx.fillText(char, i * fontSize, drops[i]);
+                    
+                    if (drops[i] > canvas.height && Math.random() > 0.975) {
+                        drops[i] = 0;
+                    }
+                    drops[i] += fontSize;
+                }
+                
+                requestAnimationFrame(drawMatrix);
+            }
+            
+            drawMatrix();
+        }
+
+        function stopMatrixEffect() {
+            matrixRunning = false;
+            const canvas = document.getElementById('matrixCanvas');
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+
+        // === AUDIO SYSTEM ===
+        function playModemSound() {
+            // Create a simple audio context for modem-like sounds
+            try {
+                const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                
+                // Create the iconic modem handshake sequence
+                const duration = 3;
+                const buffer = audioContext.createBuffer(1, audioContext.sampleRate * duration, audioContext.sampleRate);
+                const data = buffer.getChannelData(0);
+                
+                for (let i = 0; i < data.length; i++) {
+                    const t = i / audioContext.sampleRate;
+                    // Simulate modem handshake tones
+                    let signal = 0;
+                    if (t < 0.5) {
+                        signal = Math.sin(2 * Math.PI * 2100 * t) * 0.3; // Answer tone
+                    } else if (t < 1.5) {
+                        signal = Math.sin(2 * Math.PI * 1200 * t) * 0.2 + 
+                               Math.sin(2 * Math.PI * 2400 * t) * 0.2; // Negotiation
+                    } else {
+                        signal = (Math.random() - 0.5) * 0.1; // Static/data
+                    }
+                    data[i] = signal * Math.exp(-t * 0.5); // Fade out
+                }
+                
+                const source = audioContext.createBufferSource();
+                source.buffer = buffer;
+                source.connect(audioContext.destination);
+                source.start();
+                
+            } catch (e) {
+                console.log('Audio not available');
+            }
+        }
+
+        // === UI MANAGEMENT ===
+        function updateClock() {
+            const now = new Date();
+            const timeString = now.toLocaleTimeString('en-US', { 
+                hour12: false,
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+            document.getElementById('clock').textContent = timeString;
+        }
+
+        function showPopup(popupId) {
+            hideAllPopups();
+            const popup = document.getElementById(popupId);
+            if (popup) {
+                popup.classList.add('show');
+            }
+        }
+
+        function hidePopup(popupId) {
+            const popup = document.getElementById(popupId);
+            if (popup) {
+                popup.classList.remove('show');
+            }
+        }
+
+        function hideAllPopups() {
+            const popups = document.querySelectorAll('.popup');
+            popups.forEach(popup => popup.classList.remove('show'));
+        }
+
+        function showExitDialog() {
+            showPopup('exitDialog');
+        }
+
+        function showStartMenu() {
+            const menu = document.getElementById('startMenu');
+            if (menu.classList.contains('show')) {
+                hidePopup('startMenu');
+            } else {
+                showPopup('startMenu');
+            }
+        }
+
+        function showAbout() {
+            hidePopup('startMenu');
+            showPopup('aboutDialog');
+        }
+
+        function disconnectBBS() {
+            hidePopup('exitDialog');
+            outputToTerminal('\n*** DISCONNECTING FROM BBS ***', 'ansi-bright-red');
+            outputToTerminal('Terminating carrier signal...', 'ansi-red');
+            outputToTerminal('NO CARRIER', 'ansi-red');
+            outputToTerminal('\nConnection terminated.', 'ansi-white');
+            outputToTerminal('Thank you for visiting the Geo-Telnet BBS!', 'ansi-cyan');
+            
+            // Disable input
+            document.getElementById('commandInput').disabled = true;
+            
+            // Show final stats
+            setTimeout(() => {
+                displayUserStats();
+            }, 2000);
+        }
+
+        // === UTILITY FUNCTIONS ===
+        function outputToTerminal(text, colorClass = 'ansi-green') {
+            // For matrix room, output to a different element or overlay
+            if (currentRoom === 'matrix') {
+                // Create a temporary message overlay for matrix room
+                const overlay = document.createElement('div');
+                overlay.style.position = 'absolute';
+                overlay.style.bottom = '60px';
+                overlay.style.left = '10px';
+                overlay.style.right = '10px';
+                overlay.style.background = 'rgba(0,0,0,0.8)';
+                overlay.style.color = '#00ff00';
+                overlay.style.padding = '5px';
+                overlay.style.fontFamily = 'inherit';
+                overlay.style.fontSize = '14px';
+                overlay.style.zIndex = '10';
+                overlay.style.borderRadius = '3px';
+                overlay.innerHTML = text;
+                
+                const matrixRoom = document.getElementById('room-matrix');
+                matrixRoom.appendChild(overlay);
+                
+                // Remove overlay after 3 seconds
+                setTimeout(() => {
+                    if (overlay.parentNode) {
+                        overlay.parentNode.removeChild(overlay);
+                    }
+                }, 3000);
+                return;
+            }
+            
+            // Normal terminal output for other rooms
+            const currentRoomElement = document.getElementById(`room-${currentRoom}`);
+            if (!currentRoomElement) return;
+            
+            const line = document.createElement('div');
+            line.className = colorClass;
+            line.innerHTML = text;
+            
+            // Insert before the command input (which is positioned absolutely)
+            currentRoomElement.appendChild(line);
+            
+            // Auto-scroll to bottom
+            currentRoomElement.scrollTop = currentRoomElement.scrollHeight;
+        }
+
+        // === ERROR HANDLING ===
+        window.addEventListener('error', function(e) {
+            console.error('BBS Error:', e.error);
+            outputToTerminal('*** SYSTEM ERROR DETECTED ***', 'ansi-bright-red');
+            outputToTerminal('Please contact the system administrator.', 'ansi-red');
+        });
+
+        // Prevent context menu for immersive experience
+        document.addEventListener('contextmenu', function(e) {
+            e.preventDefault();
+        });
+    </script>
+</body>
+</html>
